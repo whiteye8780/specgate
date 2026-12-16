@@ -1,0 +1,496 @@
+package template
+
+import (
+	"bytes"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"text/template"
+
+	"github.com/whiteye8780/specgate/internal/specdef"
+	"gopkg.in/yaml.v3"
+)
+
+// InitOptions configures `specgate init`.
+type InitOptions struct {
+	RootDir string
+	Profile string
+	UI      string
+	Force   bool
+}
+
+// NewFeatureOptions configures `specgate new <slug>`.
+type NewFeatureOptions struct {
+	SpecsDir     string
+	Slug         string
+	Profile      string
+	NoStateTable bool
+	UIStates     []string
+	Force        bool
+}
+
+// WriteResult reports created vs skipped files.
+type WriteResult struct {
+	Created []string
+	Skipped []string
+}
+
+// InitProject scaffolds specgate.yaml and specs/00_architecture/*.
+func InitProject(opts InitOptions) (WriteResult, error) {
+	if opts.Profile == "" {
+		opts.Profile = specdef.DefaultProfile
+	}
+	if opts.UI == "" {
+		opts.UI = specdef.DefaultUI
+	}
+
+	cfgData, err := renderConfigYAML(opts.Profile, opts.UI)
+	if err != nil {
+		return WriteResult{}, err
+	}
+
+	overview, err := renderOverviewMD(opts.Profile)
+	if err != nil {
+		return WriteResult{}, err
+	}
+
+	uiConv, err := renderUIConventionsMD(opts.Profile, opts.UI)
+	if err != nil {
+		return WriteResult{}, err
+	}
+
+	adr, err := renderInitialADR(opts.UI)
+	if err != nil {
+		return WriteResult{}, err
+	}
+
+	archDir := filepath.Join(opts.RootDir, specdef.DefaultSpecsDir, specdef.ArchDirName)
+	files := map[string]string{
+		filepath.Join(opts.RootDir, specdef.ConfigFileName):                    cfgData,
+		filepath.Join(archDir, specdef.OverviewFileName):                       overview,
+		filepath.Join(archDir, specdef.UIConventionsFileName):                  uiConv,
+		filepath.Join(archDir, specdef.ADRDirName, specdef.InitialADRFileName): adr,
+	}
+
+	// Ensure features/ directory also exists.
+	if err := os.MkdirAll(filepath.Join(opts.RootDir, specdef.DefaultSpecsDir, specdef.FeaturesDirName), 0o755); err != nil {
+		return WriteResult{}, err
+	}
+
+	return writeFileSet(files, opts.Force)
+}
+
+// CreateFeature scaffolds specs/features/<slug>/*.
+func CreateFeature(opts NewFeatureOptions) (WriteResult, error) {
+	if opts.Slug == "" {
+		return WriteResult{}, fmt.Errorf("feature slug is required")
+	}
+	if opts.Profile == "" {
+		opts.Profile = specdef.DefaultProfile
+	}
+	if len(opts.UIStates) == 0 {
+		opts.UIStates = specdef.DefaultUIStates
+	}
+
+	featureDir := filepath.Join(opts.SpecsDir, specdef.FeaturesDirName, opts.Slug)
+	files := map[string]string{}
+
+	specMD, err := renderFeatureSpecMD(opts)
+	if err != nil {
+		return WriteResult{}, err
+	}
+	files[filepath.Join(featureDir, specdef.SpecFileName)] = specMD
+
+	if opts.Profile != specdef.ProfileLite {
+		uiMD, err := renderFeatureUIMD(opts)
+		if err != nil {
+			return WriteResult{}, err
+		}
+		files[filepath.Join(featureDir, specdef.UIFileName)] = uiMD
+	}
+
+	schemaYAML, err := renderFeatureSchemaYAML(opts.Slug)
+	if err != nil {
+		return WriteResult{}, err
+	}
+	files[filepath.Join(featureDir, specdef.SchemaFileName)] = schemaYAML
+
+	mockYAML := "approved: false\napproved_at: \"\"\nui_sha256: \"\"\nnote: \"Pending stakeholder mock review\"\n"
+	files[filepath.Join(featureDir, specdef.MockApprovedFileName)] = mockYAML
+
+	return writeFileSet(files, opts.Force)
+}
+
+// SyncRules creates or idempotently updates AI agent rule files.
+func SyncRules(rootDir, target string) ([]string, error) {
+	type ruleTarget struct {
+		key  string
+		path string
+		mdc  bool
+	}
+	allTargets := []ruleTarget{
+		{key: "gemini", path: "GEMINI.md"},
+		{key: "agents", path: "AGENTS.md"},
+		{key: "claude", path: "CLAUDE.md"},
+		{key: "cursor", path: filepath.Join(".cursor", "rules", "specgate.mdc"), mdc: true},
+	}
+
+	var selected []ruleTarget
+	for _, rt := range allTargets {
+		if target == "all" || target == rt.key {
+			selected = append(selected, rt)
+		}
+	}
+	if len(selected) == 0 {
+		return nil, fmt.Errorf("invalid target %q (allowed: gemini, agents, claude, cursor, all)", target)
+	}
+
+	var updated []string
+	for _, rt := range selected {
+		full := filepath.Join(rootDir, rt.path)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			return nil, err
+		}
+		block := renderAgentRuleBlock()
+		if err := upsertMarkedBlock(full, block, rt.mdc); err != nil {
+			return nil, err
+		}
+		updated = append(updated, filepath.ToSlash(rt.path))
+	}
+	return updated, nil
+}
+
+func upsertMarkedBlock(path, block string, isCursorMDC bool) error {
+	wrapped := specdef.RuleMarkerStart + "\n" + block + "\n" + specdef.RuleMarkerEnd
+	existingBytes, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			content := wrapped + "\n"
+			if isCursorMDC {
+				content = "---\ndescription: SpecGate specification quality gate rules\nalwaysApply: true\n---\n\n" + content
+			}
+			return os.WriteFile(path, []byte(content), 0o644)
+		}
+		return err
+	}
+
+	existing := string(existingBytes)
+	startIdx := strings.Index(existing, specdef.RuleMarkerStart)
+	endIdx := strings.Index(existing, specdef.RuleMarkerEnd)
+	if startIdx >= 0 && endIdx > startIdx {
+		before := existing[:startIdx]
+		after := existing[endIdx+len(specdef.RuleMarkerEnd):]
+		updated := before + wrapped + after
+		return os.WriteFile(path, []byte(updated), 0o644)
+	}
+
+	if !strings.HasSuffix(existing, "\n") {
+		existing += "\n"
+	}
+	updated := existing + "\n" + wrapped + "\n"
+	return os.WriteFile(path, []byte(updated), 0o644)
+}
+
+func writeFileSet(files map[string]string, force bool) (WriteResult, error) {
+	var res WriteResult
+	for path, content := range files {
+		if !force {
+			if _, err := os.Stat(path); err == nil {
+				res.Skipped = append(res.Skipped, path)
+				continue
+			}
+		}
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return res, err
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			return res, err
+		}
+		res.Created = append(res.Created, path)
+	}
+	return res, nil
+}
+
+func renderConfigYAML(profile, ui string) (string, error) {
+	cfg := struct {
+		Version  int               `yaml:"version"`
+		SpecsDir string            `yaml:"specs_dir"`
+		Profile  string            `yaml:"profile"`
+		UI       string            `yaml:"ui"`
+		UIStates []string          `yaml:"ui_states"`
+		Rules    map[string]string `yaml:"rules"`
+	}{
+		Version:  specdef.ConfigVersion,
+		SpecsDir: specdef.DefaultSpecsDir,
+		Profile:  profile,
+		UI:       ui,
+		UIStates: specdef.DefaultUIStates,
+		Rules: map[string]string{
+			specdef.RuleSG010: specdef.SeverityWarn,
+			specdef.RuleSG012: specdef.SeverityWarn,
+		},
+	}
+	b, err := yaml.Marshal(cfg)
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
+}
+
+func renderOverviewMD(profile string) (string, error) {
+	const tmpl = `---
+{{.FMKeyID}}: arch-overview
+{{.FMKeyStatus}}: {{.StatusDraft}}
+{{.FMKeyProfile}}: {{.Profile}}
+---
+
+# System Overview
+
+## {{.HeadingPurpose}}
+Describe the core problem this service solves and the primary user value.
+
+## {{.HeadingNonGoals}}
+- Out-of-scope item 1 (explicitly excluded from v1)
+
+## {{.HeadingSystemBoundary}}
+` + "```mermaid" + `
+C4Context
+  Person(user, "End User", "Primary user of the web service")
+  System(app, "Web Application", "Core system")
+  Rel(user, app, "Uses via HTTPS")
+` + "```" + `
+`
+	return execTmpl(tmpl, map[string]any{
+		"FMKeyID":               specdef.FMKeyID,
+		"FMKeyStatus":           specdef.FMKeyStatus,
+		"FMKeyProfile":          specdef.FMKeyProfile,
+		"StatusDraft":           specdef.StatusDraft,
+		"Profile":               profile,
+		"HeadingPurpose":        specdef.HeadingPurpose,
+		"HeadingNonGoals":       specdef.HeadingNonGoals,
+		"HeadingSystemBoundary": specdef.HeadingSystemBoundary,
+	})
+}
+
+func renderUIConventionsMD(profile, ui string) (string, error) {
+	const tmpl = `---
+{{.FMKeyID}}: arch-ui-conventions
+{{.FMKeyStatus}}: {{.StatusDraft}}
+{{.FMKeyProfile}}: {{.Profile}}
+---
+
+# UI Conventions
+
+## Component Library
+- Library: {{.UI}}
+- Avoid inventing custom primitive components when a library component exists.
+
+## Common Layout & Responsive Targets
+- Desktop: 1280px+
+- Tablet: 768px - 1279px
+- Mobile: 375px - 767px
+`
+	return execTmpl(tmpl, map[string]any{
+		"FMKeyID":      specdef.FMKeyID,
+		"FMKeyStatus":  specdef.FMKeyStatus,
+		"FMKeyProfile": specdef.FMKeyProfile,
+		"StatusDraft":  specdef.StatusDraft,
+		"Profile":      profile,
+		"UI":           ui,
+	})
+}
+
+func renderInitialADR(ui string) (string, error) {
+	const tmpl = `# ADR 0001: Initial Tech Stack
+
+## Status
+Accepted
+
+## Context
+Define the baseline frontend/backend stack before feature specifications are written.
+
+## Decision
+- UI Library: {{.UI}}
+- API Contract: OpenAPI 3.1 / JSON Schema per feature slice
+
+## Consequences
+- All feature UI specs must adhere to ` + "`ui-conventions.md`" + `.
+`
+	return execTmpl(tmpl, map[string]any{"UI": ui})
+}
+
+func renderFeatureSpecMD(opts NewFeatureOptions) (string, error) {
+	modelName := slugToModelName(opts.Slug)
+	const tmpl = `---
+{{.FMKeyID}}: feat-{{.Slug}}
+{{.FMKeyStatus}}: {{.StatusDraft}}
+{{.FMKeyProfile}}: {{.Profile}}
+---
+
+# Feature: {{.Slug}}
+
+## {{.HeadingBehavior}}
+` + "```gherkin" + `
+Feature: {{.Slug}}
+
+  Scenario: Primary happy path
+    Given the user opens the {{.Slug}} screen
+    When the user submits valid input
+    Then the {{.Model}} is saved and displayed
+
+  @error
+  Scenario: Reject invalid input
+    Given the user opens the {{.Slug}} screen
+    When the user submits missing required fields
+    Then a 400 validation error message is displayed
+` + "```" + `
+{{if not .NoStateTable}}
+## {{.HeadingStateTransitions}}
+
+| Current \ Event | Activate | Complete |
+| :--- | :--- | :--- |
+| Draft | Active | 409 Conflict |
+| Active | N/A | Completed |
+| Completed | Forbidden | N/A |
+{{end}}{{if .IsLite}}
+## {{.HeadingScreenItems}}
+
+| {{.ColItem}} | {{.ColDataRef}} | {{.ColConstraints}} | {{.ColAction}} |
+| :--- | :--- | :--- | :--- |
+| Name | {{.Model}}.name | Required, max 100 chars | Text input |
+| Submit Button | - | Disabled while loading | Submit form |
+
+## {{.HeadingUIStates}}
+
+| {{.ColState}} | {{.ColBehavior}} |
+| :--- | :--- |
+{{range .UIStates}}| {{.}} | Describe {{.}} state rendering and user action |
+{{end}}{{end}}`
+	return execTmpl(tmpl, map[string]any{
+		"FMKeyID":                 specdef.FMKeyID,
+		"FMKeyStatus":             specdef.FMKeyStatus,
+		"FMKeyProfile":            specdef.FMKeyProfile,
+		"StatusDraft":             specdef.StatusDraft,
+		"Profile":                 opts.Profile,
+		"Slug":                    opts.Slug,
+		"Model":                   modelName,
+		"NoStateTable":            opts.NoStateTable,
+		"IsLite":                  opts.Profile == specdef.ProfileLite,
+		"HeadingBehavior":         specdef.HeadingBehavior,
+		"HeadingStateTransitions": specdef.HeadingStateTransitions,
+		"HeadingScreenItems":      specdef.HeadingScreenItems,
+		"HeadingUIStates":         specdef.HeadingUIStates,
+		"ColItem":                 specdef.ColItem,
+		"ColDataRef":              specdef.ColDataRef,
+		"ColConstraints":          specdef.ColConstraints,
+		"ColAction":               specdef.ColAction,
+		"ColState":                specdef.ColState,
+		"ColBehavior":             specdef.ColBehavior,
+		"UIStates":                opts.UIStates,
+	})
+}
+
+func renderFeatureUIMD(opts NewFeatureOptions) (string, error) {
+	modelName := slugToModelName(opts.Slug)
+	const tmpl = `---
+{{.FMKeyID}}: feat-{{.Slug}}-ui
+{{.FMKeyStatus}}: {{.StatusDraft}}
+{{.FMKeyProfile}}: {{.Profile}}
+---
+
+# UI Specification: {{.Slug}}
+
+## {{.HeadingScreenItems}}
+
+| {{.ColItem}} | {{.ColDataRef}} | {{.ColConstraints}} | {{.ColAction}} |
+| :--- | :--- | :--- | :--- |
+| Name | {{.Model}}.name | Required, max 100 chars | Text input |
+| Submit Button | - | Disabled while loading | Submit form |
+
+## {{.HeadingUIStates}}
+
+| {{.ColState}} | {{.ColBehavior}} |
+| :--- | :--- |
+{{range .UIStates}}| {{.}} | Describe {{.}} state rendering and user action |
+{{end}}`
+	return execTmpl(tmpl, map[string]any{
+		"FMKeyID":            specdef.FMKeyID,
+		"FMKeyStatus":        specdef.FMKeyStatus,
+		"FMKeyProfile":       specdef.FMKeyProfile,
+		"StatusDraft":        specdef.StatusDraft,
+		"Profile":            opts.Profile,
+		"Slug":               opts.Slug,
+		"Model":              modelName,
+		"HeadingScreenItems": specdef.HeadingScreenItems,
+		"HeadingUIStates":    specdef.HeadingUIStates,
+		"ColItem":            specdef.ColItem,
+		"ColDataRef":         specdef.ColDataRef,
+		"ColConstraints":     specdef.ColConstraints,
+		"ColAction":          specdef.ColAction,
+		"ColState":           specdef.ColState,
+		"ColBehavior":        specdef.ColBehavior,
+		"UIStates":           opts.UIStates,
+	})
+}
+
+func renderFeatureSchemaYAML(slug string) (string, error) {
+	modelName := slugToModelName(slug)
+	const tmpl = `openapi: "3.1.0"
+components:
+  schemas:
+    {{.Model}}:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 100
+`
+	return execTmpl(tmpl, map[string]any{"Model": modelName})
+}
+
+func renderAgentRuleBlock() string {
+	return `## SpecGate Quality Gate Rules
+
+Before implementing any feature in this repository, you MUST follow these rules:
+
+1. **No Guessing / No Hallucination**: Never invent undocumented fields, states, or behaviors. If the spec is ambiguous or missing details, stop and ask or update the spec first.
+2. **Cover All 5 UI States**: Every UI feature must explicitly handle ` + "`Normal`" + `, ` + "`Empty`" + `, ` + "`Loading`" + `, ` + "`Error`" + `, and ` + "`Boundary`" + ` states as specified in ` + "`ui.md`" + ` (or ` + "`spec.md`" + ` in lite profile).
+3. **No Production Implementation Before Mock Approval**: Do not start production code implementation until ` + "`mock-approved.yaml`" + ` has ` + "`approved: true`" + ` and its ` + "`ui_sha256`" + ` matches the current UI spec.
+4. **Mandatory Pre-Implementation Gate**: Run ` + "`specgate lint --stage dev`" + ` and confirm **0 errors** before writing application code.`
+}
+
+func slugToModelName(slug string) string {
+	parts := strings.FieldsFunc(slug, func(r rune) bool {
+		return r == '-' || r == '_' || r == ' '
+	})
+	var b strings.Builder
+	for _, p := range parts {
+		if p == "" {
+			continue
+		}
+		b.WriteString(strings.ToUpper(p[:1]) + p[1:])
+	}
+	if b.Len() == 0 {
+		return "Item"
+	}
+	return b.String()
+}
+
+func execTmpl(src string, data any) (string, error) {
+	t, err := template.New("specgate").Parse(src)
+	if err != nil {
+		return "", err
+	}
+	var buf bytes.Buffer
+	if err := t.Execute(&buf, data); err != nil {
+		return "", err
+	}
+	return buf.String(), nil
+}

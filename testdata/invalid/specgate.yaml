@@ -1,0 +1,10 @@
+version: 1
+specs_dir: specs
+profile: standard
+ui: shadcn
+ui_states:
+  - Normal
+  - Empty
+  - Loading
+  - Error
+  - Boundary
