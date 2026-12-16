@@ -168,8 +168,8 @@ func TestEndToEndLifecycle(t *testing.T) {
 	if strings.Count(gStr, "<!-- specgate:start -->") != 1 {
 		t.Fatalf("sync-rules was not idempotent, found %d start markers", strings.Count(gStr, "<!-- specgate:start -->"))
 	}
-	if !strings.Contains(gStr, "Option-First Clarification") {
-		t.Fatalf("expected Option-First Clarification rule in synced GEMINI.md, got:\n%s", gStr)
+	if !strings.Contains(gStr, "Option-First Clarification with Trade-Offs") || !strings.Contains(gStr, "Pros, Cons") {
+		t.Fatalf("expected Option-First Clarification with Trade-Offs rule in synced GEMINI.md, got:\n%s", gStr)
 	}
 	for _, f := range []string{"AGENTS.md", "CLAUDE.md", ".cursor/rules/specgate.mdc"} {
 		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
