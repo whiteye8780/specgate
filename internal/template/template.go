@@ -461,9 +461,10 @@ func renderAgentRuleBlock() string {
 Before implementing any feature in this repository, you MUST follow these rules:
 
 1. **No Guessing / No Hallucination**: Never invent undocumented fields, states, or behaviors. If the spec is ambiguous or missing details, stop and ask or update the spec first.
-2. **Cover All 5 UI States**: Every UI feature must explicitly handle ` + "`Normal`" + `, ` + "`Empty`" + `, ` + "`Loading`" + `, ` + "`Error`" + `, and ` + "`Boundary`" + ` states as specified in ` + "`ui.md`" + ` (or ` + "`spec.md`" + ` in lite profile).
-3. **No Production Implementation Before Mock Approval**: Do not start production code implementation until ` + "`mock-approved.yaml`" + ` has ` + "`approved: true`" + ` and its ` + "`ui_sha256`" + ` matches the current UI spec.
-4. **Mandatory Pre-Implementation Gate**: Run ` + "`specgate lint --stage dev`" + ` and confirm **0 errors** before writing application code.`
+2. **Option-First Clarification (No Open-Ended Prompts)**: When asking the user to clarify requirements, pick a tech stack, or confirm spec details, **do NOT ask open-ended free-text questions**. Always present concrete choices with the **recommended option first** (using your interactive choice/question UI tool if available, or numbered options otherwise) so the user can decide with a single selection.
+3. **Cover All 5 UI States**: Every UI feature must explicitly handle ` + "`Normal`" + `, ` + "`Empty`" + `, ` + "`Loading`" + `, ` + "`Error`" + `, and ` + "`Boundary`" + ` states as specified in ` + "`ui.md`" + ` (or ` + "`spec.md`" + ` in lite profile).
+4. **No Production Implementation Before Mock Approval**: Do not start production code implementation until ` + "`mock-approved.yaml`" + ` has ` + "`approved: true`" + ` and its ` + "`ui_sha256`" + ` matches the current UI spec.
+5. **Mandatory Pre-Implementation Gate**: Run ` + "`specgate lint --stage dev`" + ` and confirm **0 errors** before writing application code.`
 }
 
 func slugToModelName(slug string) string {
