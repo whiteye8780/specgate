@@ -177,6 +177,9 @@ func TestEndToEndLifecycle(t *testing.T) {
 	if !strings.Contains(gStr, "Deterministic Code Verification") {
 		t.Fatalf("expected Deterministic Code Verification rule in synced GEMINI.md, got:\n%s", gStr)
 	}
+	if !strings.Contains(gStr, "Scope Isolation") || !strings.Contains(gStr, "TASKS.md") {
+		t.Fatalf("expected Scope Isolation and TASKS.md rule in synced GEMINI.md, got:\n%s", gStr)
+	}
 	for _, f := range []string{"AGENTS.md", "CLAUDE.md", ".cursor/rules/specgate.mdc"} {
 		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
 			t.Fatalf("expected %s to be created: %v", f, err)
