@@ -171,6 +171,9 @@ func TestEndToEndLifecycle(t *testing.T) {
 	if !strings.Contains(gStr, "Option-First Clarification with Trade-Offs") || !strings.Contains(gStr, "Pros, Cons") {
 		t.Fatalf("expected Option-First Clarification with Trade-Offs rule in synced GEMINI.md, got:\n%s", gStr)
 	}
+	if !strings.Contains(gStr, "Human-Readable Mock Review & Approval") {
+		t.Fatalf("expected Human-Readable Mock Review & Approval rule in synced GEMINI.md, got:\n%s", gStr)
+	}
 	for _, f := range []string{"AGENTS.md", "CLAUDE.md", ".cursor/rules/specgate.mdc"} {
 		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
 			t.Fatalf("expected %s to be created: %v", f, err)
