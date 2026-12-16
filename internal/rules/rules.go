@@ -628,6 +628,34 @@ func checkSG012(scope *LintScope, emit emitFunc) {
 	)
 }
 
+// SG013: ui-conventions.md must define Visual & Craft Guardrails with at least one bullet item.
+func checkSG013(scope *LintScope, emit emitFunc) {
+	if !scope.CheckArch || scope.UIConventionsDoc == nil {
+		return
+	}
+	for _, sec := range scope.UIConventionsDoc.Sections {
+		if sec.Heading.Level == 2 && specdef.MatchAlias(sec.Heading.Title, specdef.HeadingAliasesVisualGuardrails) {
+			if len(sec.BulletItems) == 0 {
+				emit(
+					specdef.RuleSG013,
+					scope.UIConventionsDoc.Path,
+					sec.Heading.Line,
+					fmt.Sprintf("section `## %s` has no bullet items", sec.Heading.Title),
+					"Define Color Discipline, Typography & Spacing, and AI-Slop Anti-Patterns under `## Visual & Craft Guardrails` (or set `SG013: off` in specgate.yaml for headless/CLI projects).",
+				)
+			}
+			return
+		}
+	}
+	emit(
+		specdef.RuleSG013,
+		scope.UIConventionsDoc.Path,
+		1,
+		fmt.Sprintf("missing `## %s` section in ui-conventions.md", specdef.HeadingVisualGuardrails),
+		"Add `## Visual & Craft Guardrails` (Color Discipline, Typography & Spacing, Anti-Patterns) in ui-conventions.md, or set `SG013: off` in specgate.yaml for headless/CLI projects.",
+	)
+}
+
 // --- Helper functions ---
 
 func findUIStatesTable(doc *parser.MarkdownDoc) *parser.Table {

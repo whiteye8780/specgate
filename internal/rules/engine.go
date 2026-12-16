@@ -59,9 +59,11 @@ type LintScope struct {
 	BaseDir        string
 	CheckArch      bool
 	ArchDir        string
-	OverviewPath   string
-	OverviewDoc    *parser.MarkdownDoc
-	ADRDir         string
+	OverviewPath      string
+	OverviewDoc       *parser.MarkdownDoc
+	UIConventionsPath string
+	UIConventionsDoc  *parser.MarkdownDoc
+	ADRDir            string
 	AllMarkdown    []*parser.MarkdownDoc
 	FrontmatterSet map[string]bool // paths requiring frontmatter (SG003)
 	Features       []*FeatureScope
@@ -154,6 +156,9 @@ func Lint(cfg *config.Config, baseDir, targetPath, stage string) ([]Diagnostic, 
 	if shouldRun(specdef.RuleSG012) {
 		checkSG012(scope, emit)
 	}
+	if shouldRun(specdef.RuleSG013) {
+		checkSG013(scope, emit)
+	}
 
 	sort.Slice(diags, func(i, j int) bool {
 		if diags[i].File != diags[j].File {
@@ -194,6 +199,10 @@ func LoadScope(baseDir, targetPath string) (*LintScope, error) {
 				scope.CheckArch = true
 				scope.OverviewPath = targetPath
 				scope.OverviewDoc = doc
+			} else if filepath.Base(targetPath) == specdef.UIConventionsFileName {
+				scope.CheckArch = true
+				scope.UIConventionsPath = targetPath
+				scope.UIConventionsDoc = doc
 			}
 		}
 		return scope, nil
@@ -211,6 +220,7 @@ func LoadScope(baseDir, targetPath string) (*LintScope, error) {
 		scope.CheckArch = true
 		scope.ArchDir = archCandidate
 		scope.OverviewPath = filepath.Join(archCandidate, specdef.OverviewFileName)
+		scope.UIConventionsPath = filepath.Join(archCandidate, specdef.UIConventionsFileName)
 		scope.ADRDir = filepath.Join(archCandidate, specdef.ADRDirName)
 		if isDir(featuresCandidate) {
 			entries, err := os.ReadDir(featuresCandidate)
@@ -231,6 +241,7 @@ func LoadScope(baseDir, targetPath string) (*LintScope, error) {
 		scope.CheckArch = true
 		scope.ArchDir = targetPath
 		scope.OverviewPath = filepath.Join(targetPath, specdef.OverviewFileName)
+		scope.UIConventionsPath = filepath.Join(targetPath, specdef.UIConventionsFileName)
 		scope.ADRDir = filepath.Join(targetPath, specdef.ADRDirName)
 	} else if filepath.Base(targetPath) == specdef.FeaturesDirName {
 		entries, err := os.ReadDir(targetPath)
@@ -299,6 +310,9 @@ func LoadScope(baseDir, targetPath string) (*LintScope, error) {
 		}
 		if scope.OverviewPath != "" && filepath.Clean(path) == filepath.Clean(scope.OverviewPath) {
 			scope.OverviewDoc = doc
+		}
+		if scope.UIConventionsPath != "" && filepath.Clean(path) == filepath.Clean(scope.UIConventionsPath) {
+			scope.UIConventionsDoc = doc
 		}
 		return nil
 	})

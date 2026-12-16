@@ -229,6 +229,7 @@ func renderConfigYAML(profile, ui string) (string, error) {
 		Rules: map[string]string{
 			specdef.RuleSG010: specdef.SeverityWarn,
 			specdef.RuleSG012: specdef.SeverityWarn,
+			specdef.RuleSG013: specdef.SeverityWarn,
 		},
 	}
 	b, err := yaml.Marshal(cfg)
@@ -290,14 +291,21 @@ func renderUIConventionsMD(profile, ui string) (string, error) {
 - Desktop: 1280px+
 - Tablet: 768px - 1279px
 - Mobile: 375px - 767px
+
+## {{.HeadingVisualGuardrails}}
+- **Color Discipline**: Limit palette to neutral base/surface tokens, 1 primary accent color, and semantic status colors (success, warning, destructive). Avoid generic purple/blue gradients or decorative multi-color badges.
+- **Typography & Spacing**: Establish clear type hierarchy (display/heading/body/caption), consistent 4px/8px spacing rhythm, unified border radius, and subtle elevation without heavy drop-shadows.
+- **AI-Slop Anti-Patterns**: Do not wrap every list item in identical bordered cards with generic icons. Prioritize whitespace, alignment, and information density appropriate to the workflow.
+- **Micro-Interactions**: Define crisp hover, focus-visible, disabled, and transition states consistently across all interactive controls.
 `
 	return execTmpl(tmpl, map[string]any{
-		"FMKeyID":      specdef.FMKeyID,
-		"FMKeyStatus":  specdef.FMKeyStatus,
-		"FMKeyProfile": specdef.FMKeyProfile,
-		"StatusDraft":  specdef.StatusDraft,
-		"Profile":      profile,
-		"UI":           ui,
+		"FMKeyID":                 specdef.FMKeyID,
+		"FMKeyStatus":             specdef.FMKeyStatus,
+		"FMKeyProfile":            specdef.FMKeyProfile,
+		"StatusDraft":             specdef.StatusDraft,
+		"Profile":                 profile,
+		"UI":                      ui,
+		"HeadingVisualGuardrails": specdef.HeadingVisualGuardrails,
 	})
 }
 
@@ -464,9 +472,10 @@ Before implementing any feature in this repository, you MUST follow these rules:
 2. **Option-First Clarification with Trade-Offs (No Open-Ended Prompts)**: When asking the user to clarify requirements, pick a tech stack, or confirm spec details, **do NOT ask open-ended free-text questions or bare option lists without context**. Before presenting the choices, briefly display each option's **Pros, Cons, and Impact on downstream design/implementation** (e.g., via a concise comparison table or bullet points) so the user and developer stay aligned on the consequences. Then present concrete choices with the **recommended option first** (using your interactive choice/question UI tool if available, or numbered options otherwise).
 3. **Cover All 5 UI States**: Every UI feature must explicitly handle ` + "`Normal`" + `, ` + "`Empty`" + `, ` + "`Loading`" + `, ` + "`Error`" + `, and ` + "`Boundary`" + ` states as specified in ` + "`ui.md`" + ` (or ` + "`spec.md`" + ` in lite profile).
 4. **Human-Readable Mock Review & Approval**: Do NOT ask the user about internal CLI checks or files (` + "`specgate lint`" + `, ` + "`specgate approve-mock`" + `, ` + "`mock-approved.yaml`" + `, etc.). Instead, show a concrete UI mock/preview or plain-language summary of the screen and its 5 states, and ask the user to approve the design. Only **after** the user approves, run ` + "`specgate approve-mock <slug>`" + ` yourself before starting production implementation.
-5. **Silent Pre-Implementation Gate**: Before writing application code, run ` + "`specgate lint --stage dev`" + ` yourself and confirm **0 errors** (only surface actionable design gaps to the user, never raw gate mechanics).
+5. **Silent Pre-Implementation Gate**: Before writing application code, run ` + "`specgate lint --stage dev`" + ` yourself and confirm **0 errors** (only surface actionable design gaps to the user, never raw gate mechanics). If a ` + "`WARN`" + ` appears, follow its hint—ask the user with choices rather than inventing specs, or set the rule to ` + "`off`" + ` in ` + "`specgate.yaml`" + ` when not applicable.
 6. **Deterministic Code Verification (No LLM-Only Review)**: After writing or modifying application code, never rely solely on LLM reading. Always run the project's deterministic static analysis, type-checking, dependency inspection, and test tools for the target stack (e.g., Python: ` + "`ruff`" + `, ` + "`mypy`" + `, ` + "`pytest`" + `, ` + "`pydeps`" + `; TypeScript/JS: ` + "`tsc`" + `, ` + "`eslint`" + `, unit tests; Rust: ` + "`cargo check`" + `, ` + "`cargo clippy`" + `, ` + "`cargo test`" + `; Go: ` + "`go vet`" + `, ` + "`go test`" + `) and verify passing output before reporting completion.
-7. **Scope Isolation (Never Mix Bugfixes with New Features)**: If the user requests a new feature or out-of-scope enhancement while a bugfix or current task is in progress, **do NOT implement or design it in the same pass**. Record the idea in ` + "`TASKS.md`" + ` as a next-phase backlog item, and recommend finishing and verifying the current bugfix first before starting a separate feature slice (` + "`specgate new <slug>`" + `).`
+7. **Scope Isolation (Never Mix Bugfixes with New Features)**: If the user requests a new feature or out-of-scope enhancement while a bugfix or current task is in progress, **do NOT implement or design it in the same pass**. Record the idea in ` + "`TASKS.md`" + ` as a next-phase backlog item, and recommend finishing and verifying the current bugfix first before starting a separate feature slice (` + "`specgate new <slug>`" + `).
+8. **Visual Craft & Anti-AI-Slop**: Follow the ` + "`Visual & Craft Guardrails`" + ` in ` + "`specs/00_architecture/ui-conventions.md`" + ` (color discipline, typography/spacing rhythm, anti-patterns, micro-interactions) to avoid generic AI-generated layouts. If dedicated UI/UX design skills (e.g., UI/UX Pro Max, Taste, Stitch) are installed in the workspace, apply them alongside these guardrails.`
 }
 
 func slugToModelName(slug string) string {

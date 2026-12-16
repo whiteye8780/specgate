@@ -42,6 +42,10 @@ profile: standard
 
 # UI Conventions
 Use shadcn/ui components.
+
+## Visual & Craft Guardrails
+- Color Discipline: Neutral surfaces with 1 primary accent.
+- Anti-Patterns: Avoid uniform card wrapping and decorative gradients.
 `,
 		"specs/00_architecture/adr/0001-tech-stack.md": `# ADR 0001: Tech Stack
 Decision: Use Go and React.
@@ -588,6 +592,37 @@ profile: standard
 			stage:  specdef.StageSpec,
 			mutate: func(t *testing.T, root string, cfg *config.Config) {
 				_ = os.Remove(filepath.Join(root, "specs/00_architecture/adr/0001-tech-stack.md"))
+			},
+			wantViolated: true,
+		},
+
+		// --- SG013 ---
+		{
+			name:   "SG013 OK: Visual & Craft Guardrails with bullet",
+			ruleID: specdef.RuleSG013,
+			stage:  specdef.StageSpec,
+			mutate: func(t *testing.T, root string, cfg *config.Config) {},
+			wantViolated: false,
+		},
+		{
+			name:   "SG013 NG: missing Visual & Craft Guardrails",
+			ruleID: specdef.RuleSG013,
+			stage:  specdef.StageSpec,
+			mutate: func(t *testing.T, root string, cfg *config.Config) {
+				writeFiles(t, root, map[string]string{
+					"specs/00_architecture/ui-conventions.md": "---\nid: arch-ui\nstatus: review\nprofile: standard\n---\n# UI Conventions\nOnly component library.\n",
+				})
+			},
+			wantViolated: true,
+		},
+		{
+			name:   "SG013 NG: Visual & Craft Guardrails has no bullets",
+			ruleID: specdef.RuleSG013,
+			stage:  specdef.StageSpec,
+			mutate: func(t *testing.T, root string, cfg *config.Config) {
+				writeFiles(t, root, map[string]string{
+					"specs/00_architecture/ui-conventions.md": "---\nid: arch-ui\nstatus: review\nprofile: standard\n---\n# UI Conventions\n## Visual & Craft Guardrails\nParagraph only, no bullets.\n",
+				})
 			},
 			wantViolated: true,
 		},

@@ -67,6 +67,7 @@ const (
 	HeadingStateTransitions = "State Transitions"
 	HeadingScreenItems      = "Screen Items & Actions"
 	HeadingUIStates         = "UI States"
+	HeadingVisualGuardrails = "Visual & Craft Guardrails"
 )
 
 // Canonical table column names (shared between templates and linter).
@@ -99,6 +100,7 @@ const (
 	RuleSG010 = "SG010"
 	RuleSG011 = "SG011"
 	RuleSG012 = "SG012"
+	RuleSG013 = "SG013"
 )
 
 // RuleMeta describes static metadata for a built-in lint rule.
@@ -123,6 +125,7 @@ var (
 	HeadingAliasesStateTransitions = []string{HeadingStateTransitions, "状態遷移", "状態遷移表"}
 	HeadingAliasesScreenItems      = []string{HeadingScreenItems, "画面項目・操作インベントリ", "画面項目・操作"}
 	HeadingAliasesUIStates         = []string{HeadingUIStates, "UI5状態マトリクス", "UI状態"}
+	HeadingAliasesVisualGuardrails = []string{HeadingVisualGuardrails, "ビジュアル・クラフト規約", "デザイン規律"}
 
 	ColAliasesItem        = []string{ColItem, "項目", "画面項目"}
 	ColAliasesDataRef     = []string{ColDataRef, "データ参照"}
@@ -176,6 +179,7 @@ var (
 		{ID: RuleSG010, DefaultSeverity: SeverityWarn, Stages: []string{StageSpec, StageMock, StageDev}, Summary: "Mermaid blocks must be non-empty and start with a valid diagram declaration"},
 		{ID: RuleSG011, DefaultSeverity: SeverityError, Stages: []string{StageDev}, Summary: "mock-approved.yaml must be approved with matching ui_sha256 before dev stage"},
 		{ID: RuleSG012, DefaultSeverity: SeverityWarn, Stages: []string{StageSpec, StageMock, StageDev}, Summary: "specs/00_architecture/adr/ must contain at least one .md file"},
+		{ID: RuleSG013, DefaultSeverity: SeverityWarn, Stages: []string{StageSpec, StageMock, StageDev}, Summary: "ui-conventions.md must define Visual & Craft Guardrails (Color, Typography/Spacing, Anti-Patterns)"},
 	}
 )
 

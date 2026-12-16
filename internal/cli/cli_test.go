@@ -180,6 +180,9 @@ func TestEndToEndLifecycle(t *testing.T) {
 	if !strings.Contains(gStr, "Scope Isolation") || !strings.Contains(gStr, "TASKS.md") {
 		t.Fatalf("expected Scope Isolation and TASKS.md rule in synced GEMINI.md, got:\n%s", gStr)
 	}
+	if !strings.Contains(gStr, "Visual Craft & Anti-AI-Slop") {
+		t.Fatalf("expected Visual Craft & Anti-AI-Slop rule in synced GEMINI.md, got:\n%s", gStr)
+	}
 	for _, f := range []string{"AGENTS.md", "CLAUDE.md", ".cursor/rules/specgate.mdc"} {
 		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
 			t.Fatalf("expected %s to be created: %v", f, err)

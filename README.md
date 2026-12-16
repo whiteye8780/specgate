@@ -111,7 +111,7 @@ make install   # installs to ~/.local/bin/specgate
 
 ---
 
-## Core Linter Rules (`SG001`–`SG012`)
+## Core Linter Rules (`SG001`–`SG013`)
 
 Every rule severity (`error`, `warn`, `off`) can be overridden in `specgate.yaml`.
 
@@ -129,6 +129,7 @@ Every rule severity (`error`, `warn`, `off`) can be overridden in `specgate.yaml
 | `SG010` | `warn` | all | ` ```mermaid ` blocks are non-empty and start with a valid Mermaid diagram declaration |
 | `SG011` | `error` | `dev` (or `status: ready-for-dev`) | `mock-approved.yaml` has `approved: true` and `ui_sha256` matches current `ui.md` (or `spec.md` in `lite`) |
 | `SG012` | `warn` | all | `specs/00_architecture/adr/` contains at least 1 `.md` file |
+| `SG013` | `warn` | all | `ui-conventions.md` defines `## Visual & Craft Guardrails` (Color, Typography/Spacing, Anti-Patterns) |
 
 See [`examples/task-manager/`](examples/task-manager/) for a complete passing reference project and [`.github/workflows/specgate-example.yml`](.github/workflows/specgate-example.yml) for PR CI integration.
 
