@@ -1,0 +1,14 @@
+{
+  "name": "SpecGate (Go 1.23)",
+  "image": "mcr.microsoft.com/devcontainers/go:1.23",
+  "postCreateCommand": "go install honnef.co/go/tools/cmd/staticcheck@2024.1.1 && go install golang.org/x/vuln/cmd/govulncheck@latest",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "golang.go",
+        "redhat.vscode-yaml",
+        "davidanson.vscode-markdownlint"
+      ]
+    }
+  }
+}

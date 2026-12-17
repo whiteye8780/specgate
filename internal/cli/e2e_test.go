@@ -106,3 +106,21 @@ func TestE2EInvalidFixtures(t *testing.T) {
 		}
 	}
 }
+
+func TestE2EExitCode2OnUsageAndConfigError(t *testing.T) {
+	binPath, _ := buildSpecGateBinary(t)
+
+	cmd := exec.Command(binPath, "lint", "--stage", "bogus")
+	out, err := cmd.CombinedOutput()
+	exitErr, ok := err.(*exec.ExitError)
+	if !ok || exitErr.ExitCode() != 2 {
+		t.Fatalf("expected exit code 2 for invalid stage, got %v\n%s", err, string(out))
+	}
+
+	cmd2 := exec.Command(binPath, "lint", "/nonexistent-specgate-path")
+	out2, err2 := cmd2.CombinedOutput()
+	exitErr2, ok := err2.(*exec.ExitError)
+	if !ok || exitErr2.ExitCode() != 2 {
+		t.Fatalf("expected exit code 2 for missing target path, got %v\n%s", err2, string(out2))
+	}
+}

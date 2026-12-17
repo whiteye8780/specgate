@@ -22,6 +22,9 @@ type Result struct {
 // Build collects 00_architecture summary files and all files in specs/features/<slug>/
 // into a single Markdown context bundle for AI coding agents.
 func Build(specsDir, slug string) (Result, error) {
+	if err := specdef.ValidateSlug(slug); err != nil {
+		return Result{}, err
+	}
 	featureDir := filepath.Join(specsDir, specdef.FeaturesDirName, slug)
 	if info, err := os.Stat(featureDir); err != nil || !info.IsDir() {
 		return Result{}, fmt.Errorf("feature directory not found: %s", featureDir)

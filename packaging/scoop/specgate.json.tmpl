@@ -1,0 +1,37 @@
+{
+  "version": "__VERSION__",
+  "description": "Deterministic specification quality-gate CLI",
+  "homepage": "https://github.com/whiteye8780/specgate",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/whiteye8780/specgate/releases/download/v__VERSION__/specgate_v__VERSION___windows_amd64.zip",
+      "hash": "__SHA256_WINDOWS_AMD64__",
+      "extract_dir": "specgate_v__VERSION___windows_amd64"
+    },
+    "arm64": {
+      "url": "https://github.com/whiteye8780/specgate/releases/download/v__VERSION__/specgate_v__VERSION___windows_arm64.zip",
+      "hash": "__SHA256_WINDOWS_ARM64__",
+      "extract_dir": "specgate_v__VERSION___windows_arm64"
+    }
+  },
+  "bin": "specgate.exe",
+  "checkver": {
+    "github": "https://github.com/whiteye8780/specgate"
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/whiteye8780/specgate/releases/download/v$version/specgate_v$version_windows_amd64.zip",
+        "extract_dir": "specgate_v$version_windows_amd64"
+      },
+      "arm64": {
+        "url": "https://github.com/whiteye8780/specgate/releases/download/v$version/specgate_v$version_windows_arm64.zip",
+        "extract_dir": "specgate_v$version_windows_arm64"
+      }
+    },
+    "hash": {
+      "url": "$baseurl/checksums.txt"
+    }
+  }
+}

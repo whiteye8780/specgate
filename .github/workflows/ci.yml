@@ -7,8 +7,49 @@ on:
     branches: [main]
 
 jobs:
-  test-and-vet:
+  lint-and-security:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+
+      - name: Check gofmt formatting
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "Files not formatted with gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run staticcheck
+        uses: dominikh/staticcheck-action@v1.3.1
+        with:
+          version: "2024.1.1"
+
+      - name: Run govulncheck
+        uses: golang/govulncheck-action@v1.0.4
+
+      - name: Run race detector & coverage
+        run: go test -race -count=1 -coverprofile=coverage.out ./...
+
+      - name: Dogfood reference example
+        run: |
+          go build -o ./bin/specgate ./cmd/specgate
+          ./bin/specgate lint examples/task-manager --stage dev --strict
+
+  test-matrix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
@@ -18,38 +59,3 @@ jobs:
 
       - name: Run unit & E2E tests
         run: go test -count=1 -v ./...
-
-      - name: Run go vet
-        run: go vet ./...
-
-      - name: Dogfood reference example
-        run: |
-          go build -o ./bin/specgate ./cmd/specgate
-          ./bin/specgate lint examples/task-manager --stage dev --strict
-
-  cross-build:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        include:
-          - goos: linux
-            goarch: amd64
-          - goos: linux
-            goarch: arm64
-          - goos: darwin
-            goarch: arm64
-          - goos: windows
-            goarch: amd64
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.23"
-
-      - name: Build binary (${{ matrix.goos }}/${{ matrix.goarch }})
-        env:
-          GOOS: ${{ matrix.goos }}
-          GOARCH: ${{ matrix.goarch }}
-          CGO_ENABLED: "0"
-        run: go build -o /tmp/specgate ./cmd/specgate

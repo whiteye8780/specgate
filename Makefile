@@ -23,7 +23,7 @@ install: build
 
 package:
 	@mkdir -p $(DIST_DIR)
-	@for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do \
+	@for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do \
 		goos=$${target%/*}; \
 		goarch=$${target#*/}; \
 		ext=""; \
@@ -31,7 +31,7 @@ package:
 		stage="$(DIST_DIR)/specgate_$(VERSION)_$${goos}_$${goarch}"; \
 		mkdir -p "$$stage"; \
 		CGO_ENABLED=0 GOOS="$$goos" GOARCH="$$goarch" $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o "$$stage/specgate$$ext" ./cmd/specgate; \
-		cp README.md LICENSE "$$stage/"; \
+		cp README.md LICENSE THIRD_PARTY_LICENSES "$$stage/"; \
 		tar -C $(DIST_DIR) -czf "$(DIST_DIR)/specgate_$(VERSION)_$${goos}_$${goarch}.tar.gz" "specgate_$(VERSION)_$${goos}_$${goarch}"; \
 		rm -rf "$$stage"; \
 	done

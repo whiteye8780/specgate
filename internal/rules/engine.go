@@ -25,14 +25,14 @@ type Diagnostic struct {
 
 // FeatureScope holds loaded artifacts for a single feature slice.
 type FeatureScope struct {
-	Slug         string
-	Dir          string
-	SpecDoc      *parser.MarkdownDoc
-	UIDoc        *parser.MarkdownDoc // nil in lite profile
-	SchemaPath   string
-	SchemaDoc    *parser.SchemaDoc
-	SchemaErr    error
-	MockPath     string
+	Slug       string
+	Dir        string
+	SpecDoc    *parser.MarkdownDoc
+	UIDoc      *parser.MarkdownDoc // nil in lite profile
+	SchemaPath string
+	SchemaDoc  *parser.SchemaDoc
+	SchemaErr  error
+	MockPath   string
 }
 
 // UIFile returns the MarkdownDoc containing UI tables (ui.md if present, else spec.md).
@@ -56,17 +56,17 @@ func (f *FeatureScope) IsReadyForDev() bool {
 
 // LintScope holds all discovered files to validate.
 type LintScope struct {
-	BaseDir        string
-	CheckArch      bool
-	ArchDir        string
+	BaseDir           string
+	CheckArch         bool
+	ArchDir           string
 	OverviewPath      string
 	OverviewDoc       *parser.MarkdownDoc
 	UIConventionsPath string
 	UIConventionsDoc  *parser.MarkdownDoc
 	ADRDir            string
-	AllMarkdown    []*parser.MarkdownDoc
-	FrontmatterSet map[string]bool // paths requiring frontmatter (SG003)
-	Features       []*FeatureScope
+	AllMarkdown       []*parser.MarkdownDoc
+	FrontmatterSet    map[string]bool // paths requiring frontmatter (SG003)
+	Features          []*FeatureScope
 }
 
 // Lint runs all applicable SpecGate rules against targetPath for the given stage.

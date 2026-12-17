@@ -1,0 +1,33 @@
+name: Bug Report
+description: Report a bug or unexpected lint behavior in SpecGate
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: SpecGate Version
+      description: Output of `specgate --version`
+      placeholder: "v0.2.0"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS / Architecture
+      placeholder: "linux/amd64, darwin/arm64, windows/amd64"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      description: Minimal spec files or CLI commands that trigger the issue
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Behavior
+    validations:
+      required: true

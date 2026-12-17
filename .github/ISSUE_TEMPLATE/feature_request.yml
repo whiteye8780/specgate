@@ -1,0 +1,19 @@
+name: Feature Request
+description: Suggest a new CLI capability or workflow improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What specification or workflow gap does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the CLI UX or config changes you have in mind. Remember SpecGate stays deterministic and zero-LLM.
+    validations:
+      required: true

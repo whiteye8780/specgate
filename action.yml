@@ -1,0 +1,95 @@
+name: "SpecGate Quality Gate"
+description: "Run deterministic specification quality gate checks against Markdown, YAML, OpenAPI/JSON Schema, Gherkin, and Mermaid specs."
+author: "SpecGate Contributors"
+
+inputs:
+  version:
+    description: "SpecGate release tag (e.g. v0.2.0) or 'latest'"
+    required: false
+    default: "latest"
+  target:
+    description: "Target specs directory or file path"
+    required: false
+    default: "."
+  stage:
+    description: "Validation stage (spec, mock, dev)"
+    required: false
+    default: "dev"
+  strict:
+    description: "Treat warnings as errors"
+    required: false
+    default: "false"
+  format:
+    description: "Output format (text, json, sarif)"
+    required: false
+    default: "text"
+  sarif-file:
+    description: "Optional file path to write SARIF output alongside primary lint run"
+    required: false
+    default: ""
+
+outputs:
+  sarif-file:
+    description: "Path to the generated SARIF file when sarif-file input is set"
+    value: ${{ steps.run-unix.outputs.sarif_file || steps.run-windows.outputs.sarif_file }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install SpecGate (Unix)
+      if: runner.os != 'Windows'
+      shell: bash
+      env:
+        SPECGATE_VERSION: ${{ inputs.version }}
+      run: |
+        sh "${{ github.action_path }}/scripts/install.sh"
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+    - name: Install SpecGate (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        SPECGATE_VERSION: ${{ inputs.version }}
+      run: |
+        $installDir = Join-Path $env:RUNNER_TEMP "specgate-bin"
+        $env:SPECGATE_INSTALL_DIR = $installDir
+        & "${{ github.action_path }}/scripts/install.ps1"
+        Add-Content -Path $env:GITHUB_PATH -Value $installDir
+
+    - name: Run SpecGate (Unix)
+      id: run-unix
+      if: runner.os != 'Windows'
+      shell: bash
+      run: |
+        args=("lint" "${{ inputs.target }}" "--stage" "${{ inputs.stage }}" "--format" "${{ inputs.format }}")
+        if [ "${{ inputs.strict }}" = "true" ]; then
+          args+=("--strict")
+        fi
+        set +e
+        specgate "${args[@]}"
+        status=$?
+        set -e
+
+        if [ -n "${{ inputs.sarif-file }}" ]; then
+          specgate lint "${{ inputs.target }}" "--stage" "${{ inputs.stage }}" "--format" "sarif" > "${{ inputs.sarif-file }}" || true
+          echo "sarif_file=${{ inputs.sarif-file }}" >> "$GITHUB_OUTPUT"
+        fi
+        exit "$status"
+
+    - name: Run SpecGate (Windows)
+      id: run-windows
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $argsList = @("lint", "${{ inputs.target }}", "--stage", "${{ inputs.stage }}", "--format", "${{ inputs.format }}")
+        if ("${{ inputs.strict }}" -eq "true") {
+          $argsList += "--strict"
+        }
+        & specgate @argsList
+        $status = $LASTEXITCODE
+
+        if ("${{ inputs.sarif-file }}" -ne "") {
+          & specgate lint "${{ inputs.target }}" "--stage" "${{ inputs.stage }}" "--format" "sarif" | Out-File -FilePath "${{ inputs.sarif-file }}" -Encoding utf8
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "sarif_file=${{ inputs.sarif-file }}"
+        }
+        exit $status

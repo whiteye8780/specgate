@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/whiteye8780/specgate/internal/specdef"
@@ -20,14 +21,37 @@ type Approval struct {
 	Note       string `yaml:"note"`
 }
 
-// HashFile computes the lowercase hex SHA-256 digest of a file.
+// HashFile computes the lowercase hex SHA-256 digest of a file's body
+// after stripping an optional UTF-8 BOM, normalizing line endings to LF,
+// and stripping leading YAML frontmatter.
 func HashFile(path string) (string, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return "", err
 	}
-	sum := sha256.Sum256(data)
+	content := strings.TrimPrefix(string(data), "\uFEFF")
+	normalized := normalizeNewlines(content)
+	body := stripFrontmatter(normalized)
+	sum := sha256.Sum256([]byte(body))
 	return hex.EncodeToString(sum[:]), nil
+}
+
+func normalizeNewlines(s string) string {
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	return strings.ReplaceAll(s, "\r", "\n")
+}
+
+func stripFrontmatter(s string) string {
+	lines := strings.Split(s, "\n")
+	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
+		return s
+	}
+	for i := 1; i < len(lines); i++ {
+		if strings.TrimSpace(lines[i]) == "---" {
+			return strings.Join(lines[i+1:], "\n")
+		}
+	}
+	return s
 }
 
 // TargetUIFile resolves the UI spec file for a feature directory:

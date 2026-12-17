@@ -9,6 +9,7 @@ import (
 	"text/template"
 
 	"github.com/whiteye8780/specgate/internal/specdef"
+	"github.com/whiteye8780/specgate/skills"
 	"gopkg.in/yaml.v3"
 )
 
@@ -83,8 +84,8 @@ func InitProject(opts InitOptions) (WriteResult, error) {
 
 // CreateFeature scaffolds specs/features/<slug>/*.
 func CreateFeature(opts NewFeatureOptions) (WriteResult, error) {
-	if opts.Slug == "" {
-		return WriteResult{}, fmt.Errorf("feature slug is required")
+	if err := specdef.ValidateSlug(opts.Slug); err != nil {
+		return WriteResult{}, err
 	}
 	if opts.Profile == "" {
 		opts.Profile = specdef.DefaultProfile
@@ -157,6 +158,43 @@ func SyncRules(rootDir, target string) ([]string, error) {
 			return nil, err
 		}
 		updated = append(updated, filepath.ToSlash(rt.path))
+	}
+	return updated, nil
+}
+
+// SyncSkills creates or idempotently updates embedded AI agent skill files.
+func SyncSkills(rootDir, target string) ([]string, error) {
+	type skillTarget struct {
+		key  string
+		path string
+	}
+	allTargets := []skillTarget{
+		{key: "gemini", path: filepath.Join(".gemini", "skills", "specgate-workflow", "SKILL.md")},
+		{key: "agents", path: filepath.Join(".agents", "skills", "specgate-workflow", "SKILL.md")},
+		{key: "claude", path: filepath.Join(".claude", "skills", "specgate-workflow", "SKILL.md")},
+		{key: "cursor", path: filepath.Join(".cursor", "skills", "specgate-workflow", "SKILL.md")},
+	}
+
+	var selected []skillTarget
+	for _, st := range allTargets {
+		if target == "all" || target == st.key {
+			selected = append(selected, st)
+		}
+	}
+	if len(selected) == 0 {
+		return nil, fmt.Errorf("invalid target %q (allowed: gemini, agents, claude, cursor, all)", target)
+	}
+
+	var updated []string
+	for _, st := range selected {
+		full := filepath.Join(rootDir, st.path)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			return nil, err
+		}
+		if err := os.WriteFile(full, []byte(skills.SpecGateWorkflowSKILL), 0o644); err != nil {
+			return nil, err
+		}
+		updated = append(updated, filepath.ToSlash(st.path))
 	}
 	return updated, nil
 }

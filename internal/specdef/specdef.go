@@ -1,6 +1,10 @@
 package specdef
 
-import "strings"
+import (
+	"fmt"
+	"regexp"
+	"strings"
+)
 
 // Config and directory defaults.
 const (
@@ -222,4 +226,19 @@ func MatchAlias(text string, aliases []string) bool {
 		}
 	}
 	return false
+}
+
+var slugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+
+// ValidateSlug checks that a feature slug is safe and kebab-case lowercase.
+func ValidateSlug(slug string) error {
+	if !slugPattern.MatchString(slug) {
+		return fmt.Errorf("invalid feature slug %q: must match ^[a-z0-9][a-z0-9-]*$", slug)
+	}
+	return nil
+}
+
+// RuleHelpURI returns the documentation URL for a built-in rule ID.
+func RuleHelpURI(id string) string {
+	return "https://github.com/whiteye8780/specgate/blob/main/docs/rules/" + id + ".md"
 }

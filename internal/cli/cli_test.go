@@ -212,3 +212,108 @@ func TestLintStrictFailsOnWarning(t *testing.T) {
 		t.Fatalf("expected ExitError(1) with --strict on warning, got: %v", err)
 	}
 }
+
+func TestSlugTraversalRejected(t *testing.T) {
+	dir := t.TempDir()
+	if _, _, err := runCLI(t, dir, "init"); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"new", "../../../escape"},
+		{"approve-mock", "../escape"},
+		{"bundle", "../escape"},
+	} {
+		if _, _, err := runCLI(t, dir, args...); err == nil {
+			t.Errorf("expected error for %v, got nil", args)
+		}
+	}
+}
+
+func TestSyncRulesResolvesProjectRootFromSubdir(t *testing.T) {
+	dir := t.TempDir()
+	if _, _, err := runCLI(t, dir, "init"); err != nil {
+		t.Fatal(err)
+	}
+	sub := filepath.Join(dir, "specs", "00_architecture")
+	if _, _, err := runCLI(t, sub, "sync-rules", "--target", "claude"); err != nil {
+		t.Fatalf("sync-rules from subdir failed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "CLAUDE.md")); err != nil {
+		t.Fatalf("expected CLAUDE.md at project root: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(sub, "CLAUDE.md")); !os.IsNotExist(err) {
+		t.Fatalf("CLAUDE.md must not be created inside subdir")
+	}
+}
+
+func TestConfigUnknownFieldRejected(t *testing.T) {
+	dir := t.TempDir()
+	if _, _, err := runCLI(t, dir, "init"); err != nil {
+		t.Fatal(err)
+	}
+	cfgPath := filepath.Join(dir, "specgate.yaml")
+	data, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfgPath, append(data, []byte("\nunknown_typo: 1\n")...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := runCLI(t, dir, "lint"); err == nil {
+		t.Fatalf("expected error for unknown key in specgate.yaml")
+	}
+}
+
+func TestSyncSkillsAndSyncRulesWithSkills(t *testing.T) {
+	dir := t.TempDir()
+	if _, _, err := runCLI(t, dir, "init"); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. sync-skills from a subdirectory resolves project root.
+	sub := filepath.Join(dir, "specs", "00_architecture")
+	out, _, err := runCLI(t, sub, "sync-skills", "--target", "claude")
+	if err != nil {
+		t.Fatalf("sync-skills failed: %v", err)
+	}
+	if !strings.Contains(out, "synced: .claude/skills/specgate-workflow/SKILL.md") {
+		t.Fatalf("unexpected sync-skills output:\n%s", out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".claude", "skills", "specgate-workflow", "SKILL.md")); err != nil {
+		t.Fatalf("expected SKILL.md at project root: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(sub, ".claude", "skills", "specgate-workflow", "SKILL.md")); !os.IsNotExist(err) {
+		t.Fatalf("SKILL.md must not be created inside subdir")
+	}
+
+	// 2. sync-rules without --with-skills must not create other skill dirs.
+	if _, _, err := runCLI(t, dir, "sync-rules", "--target", "agents"); err != nil {
+		t.Fatalf("sync-rules without --with-skills failed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".agents", "skills", "specgate-workflow", "SKILL.md")); !os.IsNotExist(err) {
+		t.Fatalf("sync-rules without --with-skills should not create skill files")
+	}
+
+	// 3. sync-rules --with-skills --target all creates both rules and skills.
+	out, _, err = runCLI(t, dir, "sync-rules", "--target", "all", "--with-skills")
+	if err != nil {
+		t.Fatalf("sync-rules --with-skills failed: %v", err)
+	}
+	for _, rel := range []string{
+		"GEMINI.md",
+		"AGENTS.md",
+		"CLAUDE.md",
+		".cursor/rules/specgate.mdc",
+		".gemini/skills/specgate-workflow/SKILL.md",
+		".agents/skills/specgate-workflow/SKILL.md",
+		".claude/skills/specgate-workflow/SKILL.md",
+		".cursor/skills/specgate-workflow/SKILL.md",
+	} {
+		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(rel))); err != nil {
+			t.Fatalf("expected %s to exist after sync-rules --with-skills: %v", rel, err)
+		}
+		if !strings.Contains(out, "synced: "+rel) {
+			t.Fatalf("expected stdout to report synced: %s, got:\n%s", rel, out)
+		}
+	}
+}

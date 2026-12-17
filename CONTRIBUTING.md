@@ -10,6 +10,13 @@ Thank you for your interest in contributing to SpecGate!
 4. **AST / Structured Parsing**: Prefer AST (`yuin/goldmark`) and structured YAML (`gopkg.in/yaml.v3`) parsing over brittle regular expressions.
 5. **Minimal Permissive Dependencies**: Keep third-party dependencies minimal and restricted to MIT, BSD, or Apache-2.0 licenses.
 
+## Standardized Development Environment
+
+To match the CI toolchain (`.github/workflows/ci.yml`):
+
+- **Dev Container**: Open this repository in VS Code / GitHub Codespaces using `.devcontainer/devcontainer.json` (includes Go 1.23, `staticcheck@2024.1.1`, and `govulncheck`).
+- **mise**: Run `mise install` at the repository root to install the pinned Go version defined in `mise.toml`.
+
 ## Local Development
 
 ```bash

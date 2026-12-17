@@ -19,10 +19,10 @@ const (
 
 // SchemaDoc represents a parsed OpenAPI 3.x fragment or JSON Schema file.
 type SchemaDoc struct {
-	Path    string
-	Kind    SchemaKind
-	Models  map[string]*yaml.Node // Model name -> schema mapping node
-	Root    *yaml.Node
+	Path   string
+	Kind   SchemaKind
+	Models map[string]*yaml.Node // Model name -> schema mapping node
+	Root   *yaml.Node
 }
 
 // ParseSchemaFile reads and parses schema.yaml.

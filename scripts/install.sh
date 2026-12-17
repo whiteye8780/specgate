@@ -61,13 +61,39 @@ OS="$(detect_os)"
 ARCH="$(detect_arch)"
 TAG="$(resolve_version)"
 ARCHIVE="specgate_${TAG}_${OS}_${ARCH}.tar.gz"
-URL="https://github.com/${REPO}/releases/download/${TAG}/${ARCHIVE}"
+BASE_URL="https://github.com/${REPO}/releases/download/${TAG}"
+URL="${BASE_URL}/${ARCHIVE}"
+CHECKSUMS_URL="${BASE_URL}/checksums.txt"
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
+verify_checksum() {
+  archive_name="$1"
+  checksum_file="$2"
+  expected="$(awk -v f="$archive_name" '$2 == f || $2 == ("./" f) { print $1; exit }' "$checksum_file")"
+  if [ -z "$expected" ]; then
+    echo "error: checksum not found for ${archive_name} in checksums.txt" >&2
+    exit 1
+  fi
+  if command -v sha256sum >/dev/null 2>&1; then
+    actual="$(sha256sum "${TMP_DIR}/${archive_name}" | awk '{print $1}')"
+  elif command -v shasum >/dev/null 2>&1; then
+    actual="$(shasum -a 256 "${TMP_DIR}/${archive_name}" | awk '{print $1}')"
+  else
+    echo "error: sha256sum or shasum is required to verify download integrity" >&2
+    exit 1
+  fi
+  if [ "$expected" != "$actual" ]; then
+    echo "error: checksum mismatch for ${archive_name} (expected ${expected}, got ${actual})" >&2
+    exit 1
+  fi
+}
+
 echo "Downloading SpecGate ${TAG} (${OS}/${ARCH})..."
 fetch "$URL" "${TMP_DIR}/${ARCHIVE}"
+fetch "$CHECKSUMS_URL" "${TMP_DIR}/checksums.txt"
+verify_checksum "$ARCHIVE" "${TMP_DIR}/checksums.txt"
 tar -C "$TMP_DIR" -xzf "${TMP_DIR}/${ARCHIVE}"
 
 mkdir -p "$INSTALL_DIR"

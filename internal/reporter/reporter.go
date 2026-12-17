@@ -12,13 +12,18 @@ import (
 
 // Format writes diagnostics in the requested format (text, json, sarif).
 func Format(w io.Writer, format string, diags []rules.Diagnostic) error {
+	return FormatWithVersion(w, format, "", diags)
+}
+
+// FormatWithVersion writes diagnostics in the requested format with tool version metadata.
+func FormatWithVersion(w io.Writer, format, version string, diags []rules.Diagnostic) error {
 	switch strings.ToLower(format) {
 	case "", "text":
 		return writeText(w, diags)
 	case "json":
 		return writeJSON(w, diags)
 	case "sarif":
-		return writeSARIF(w, diags)
+		return writeSARIF(w, version, diags)
 	default:
 		return fmt.Errorf("unsupported output format %q (allowed: text, json, sarif)", format)
 	}
@@ -97,13 +102,16 @@ type sarifTool struct {
 }
 
 type sarifDriver struct {
-	Name  string      `json:"name"`
-	Rules []sarifRule `json:"rules"`
+	Name           string      `json:"name"`
+	Version        string      `json:"version,omitempty"`
+	InformationURI string      `json:"informationUri"`
+	Rules          []sarifRule `json:"rules"`
 }
 
 type sarifRule struct {
 	ID               string       `json:"id"`
 	ShortDescription sarifMessage `json:"shortDescription"`
+	HelpURI          string       `json:"helpUri,omitempty"`
 }
 
 type sarifResult struct {
@@ -127,19 +135,21 @@ type sarifPhysicalLocation struct {
 }
 
 type sarifArtifactLocation struct {
-	URI string `json:"uri"`
+	URI       string `json:"uri"`
+	URIBaseID string `json:"uriBaseId,omitempty"`
 }
 
 type sarifRegion struct {
 	StartLine int `json:"startLine"`
 }
 
-func writeSARIF(w io.Writer, diags []rules.Diagnostic) error {
+func writeSARIF(w io.Writer, version string, diags []rules.Diagnostic) error {
 	sarifRules := make([]sarifRule, 0, len(specdef.AllRules))
 	for _, r := range specdef.AllRules {
 		sarifRules = append(sarifRules, sarifRule{
 			ID:               r.ID,
 			ShortDescription: sarifMessage{Text: r.Summary},
+			HelpURI:          specdef.RuleHelpURI(r.ID),
 		})
 	}
 
@@ -164,8 +174,11 @@ func writeSARIF(w io.Writer, diags []rules.Diagnostic) error {
 			Locations: []sarifLocation{
 				{
 					PhysicalLocation: sarifPhysicalLocation{
-						ArtifactLocation: sarifArtifactLocation{URI: d.File},
-						Region:           sarifRegion{StartLine: line},
+						ArtifactLocation: sarifArtifactLocation{
+							URI:       d.File,
+							URIBaseID: "%SRCROOT%",
+						},
+						Region: sarifRegion{StartLine: line},
 					},
 				},
 			},
@@ -179,8 +192,10 @@ func writeSARIF(w io.Writer, diags []rules.Diagnostic) error {
 			{
 				Tool: sarifTool{
 					Driver: sarifDriver{
-						Name:  "SpecGate",
-						Rules: sarifRules,
+						Name:           "SpecGate",
+						Version:        version,
+						InformationURI: "https://github.com/whiteye8780/specgate",
+						Rules:          sarifRules,
 					},
 				},
 				Results: results,

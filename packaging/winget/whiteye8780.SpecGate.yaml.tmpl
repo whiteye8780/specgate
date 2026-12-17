@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.singleton.1.6.0.schema.json
+
+PackageIdentifier: whiteye8780.SpecGate
+PackageVersion: __VERSION__
+PackageLocale: en-US
+Publisher: SpecGate Contributors
+PackageName: SpecGate
+PackageUrl: https://github.com/whiteye8780/specgate
+License: MIT
+LicenseUrl: https://github.com/whiteye8780/specgate/blob/main/LICENSE
+ShortDescription: Deterministic specification quality-gate CLI
+InstallerType: zip
+NestedInstallerType: portable
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/whiteye8780/specgate/releases/download/v__VERSION__/specgate_v__VERSION___windows_amd64.zip
+    InstallerSha256: __SHA256_WINDOWS_AMD64__
+    NestedInstallerFiles:
+      - RelativeFilePath: specgate_v__VERSION___windows_amd64\specgate.exe
+        PortableCommandAlias: specgate
+  - Architecture: arm64
+    InstallerUrl: https://github.com/whiteye8780/specgate/releases/download/v__VERSION__/specgate_v__VERSION___windows_arm64.zip
+    InstallerSha256: __SHA256_WINDOWS_ARM64__
+    NestedInstallerFiles:
+      - RelativeFilePath: specgate_v__VERSION___windows_arm64\specgate.exe
+        PortableCommandAlias: specgate
+ManifestType: singleton
+ManifestVersion: 1.6.0

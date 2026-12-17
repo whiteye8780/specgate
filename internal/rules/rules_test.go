@@ -164,10 +164,10 @@ func TestAllCoreRulesTableDriven(t *testing.T) {
 	}{
 		// --- SG001 ---
 		{
-			name:   "SG001 OK: Non-Goals with bullet",
-			ruleID: specdef.RuleSG001,
-			stage:  specdef.StageSpec,
-			mutate: func(t *testing.T, root string, cfg *config.Config) {},
+			name:         "SG001 OK: Non-Goals with bullet",
+			ruleID:       specdef.RuleSG001,
+			stage:        specdef.StageSpec,
+			mutate:       func(t *testing.T, root string, cfg *config.Config) {},
 			wantViolated: false,
 		},
 		{
@@ -259,10 +259,10 @@ profile: standard
 
 		// --- SG003 ---
 		{
-			name:   "SG003 OK: ADR without frontmatter is allowed",
-			ruleID: specdef.RuleSG003,
-			stage:  specdef.StageSpec,
-			mutate: func(t *testing.T, root string, cfg *config.Config) {},
+			name:         "SG003 OK: ADR without frontmatter is allowed",
+			ruleID:       specdef.RuleSG003,
+			stage:        specdef.StageSpec,
+			mutate:       func(t *testing.T, root string, cfg *config.Config) {},
 			wantViolated: false,
 		},
 		{
@@ -290,10 +290,10 @@ profile: standard
 
 		// --- SG004 ---
 		{
-			name:   "SG004 OK: all 5 UI states defined",
-			ruleID: specdef.RuleSG004,
-			stage:  specdef.StageSpec,
-			mutate: func(t *testing.T, root string, cfg *config.Config) {},
+			name:         "SG004 OK: all 5 UI states defined",
+			ruleID:       specdef.RuleSG004,
+			stage:        specdef.StageSpec,
+			mutate:       func(t *testing.T, root string, cfg *config.Config) {},
 			wantViolated: false,
 		},
 		{
@@ -479,10 +479,10 @@ profile: standard
 
 		// --- SG009 ---
 		{
-			name:   "SG009 OK: DataRef matches schema and '-' is skipped",
-			ruleID: specdef.RuleSG009,
-			stage:  specdef.StageMock,
-			mutate: func(t *testing.T, root string, cfg *config.Config) {},
+			name:         "SG009 OK: DataRef matches schema and '-' is skipped",
+			ruleID:       specdef.RuleSG009,
+			stage:        specdef.StageMock,
+			mutate:       func(t *testing.T, root string, cfg *config.Config) {},
 			wantViolated: false,
 		},
 		{
@@ -517,10 +517,10 @@ profile: standard
 
 		// --- SG010 ---
 		{
-			name:   "SG010 OK: valid flowchart mermaid",
-			ruleID: specdef.RuleSG010,
-			stage:  specdef.StageSpec,
-			mutate: func(t *testing.T, root string, cfg *config.Config) {},
+			name:         "SG010 OK: valid flowchart mermaid",
+			ruleID:       specdef.RuleSG010,
+			stage:        specdef.StageSpec,
+			mutate:       func(t *testing.T, root string, cfg *config.Config) {},
 			wantViolated: false,
 		},
 		{
@@ -548,10 +548,10 @@ profile: standard
 
 		// --- SG011 ---
 		{
-			name:   "SG011 OK: approved and hash matches at dev stage",
-			ruleID: specdef.RuleSG011,
-			stage:  specdef.StageDev,
-			mutate: func(t *testing.T, root string, cfg *config.Config) {},
+			name:         "SG011 OK: approved and hash matches at dev stage",
+			ruleID:       specdef.RuleSG011,
+			stage:        specdef.StageDev,
+			mutate:       func(t *testing.T, root string, cfg *config.Config) {},
 			wantViolated: false,
 		},
 		{
@@ -580,10 +580,10 @@ profile: standard
 
 		// --- SG012 ---
 		{
-			name:   "SG012 OK: ADR file exists",
-			ruleID: specdef.RuleSG012,
-			stage:  specdef.StageSpec,
-			mutate: func(t *testing.T, root string, cfg *config.Config) {},
+			name:         "SG012 OK: ADR file exists",
+			ruleID:       specdef.RuleSG012,
+			stage:        specdef.StageSpec,
+			mutate:       func(t *testing.T, root string, cfg *config.Config) {},
 			wantViolated: false,
 		},
 		{
@@ -598,10 +598,10 @@ profile: standard
 
 		// --- SG013 ---
 		{
-			name:   "SG013 OK: Visual & Craft Guardrails with bullet",
-			ruleID: specdef.RuleSG013,
-			stage:  specdef.StageSpec,
-			mutate: func(t *testing.T, root string, cfg *config.Config) {},
+			name:         "SG013 OK: Visual & Craft Guardrails with bullet",
+			ruleID:       specdef.RuleSG013,
+			stage:        specdef.StageSpec,
+			mutate:       func(t *testing.T, root string, cfg *config.Config) {},
 			wantViolated: false,
 		},
 		{

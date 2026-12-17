@@ -1,0 +1,7 @@
+- id: specgate-lint
+  name: SpecGate Lint
+  description: Deterministic specification quality gate for Markdown/YAML/Schema specs
+  entry: specgate lint --stage dev
+  language: system
+  files: ^(specgate\.yaml|specs/.*\.(md|ya?ml))$
+  pass_filenames: false

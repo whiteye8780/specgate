@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 
+	"github.com/spf13/cobra"
 	"github.com/whiteye8780/specgate/internal/bundle"
 	"github.com/whiteye8780/specgate/internal/config"
 	"github.com/whiteye8780/specgate/internal/mock"
@@ -14,7 +15,6 @@ import (
 	"github.com/whiteye8780/specgate/internal/rules"
 	"github.com/whiteye8780/specgate/internal/specdef"
 	"github.com/whiteye8780/specgate/internal/template"
-	"github.com/spf13/cobra"
 )
 
 // ExitError signals a specific process exit code without printing extra error text.
@@ -48,11 +48,13 @@ func NewRootCmd() *cobra.Command {
 		newApproveMockCmd(),
 		newBundleCmd(),
 		newSyncRulesCmd(),
+		newSyncSkillsCmd(),
 	)
 	return root
 }
 
-// Execute runs the CLI and returns the desired process exit code.
+// Execute runs the CLI and returns the desired process exit code:
+// 0 = success, 1 = lint violations, 2 = usage/config/runtime error.
 func Execute() int {
 	cmd := NewRootCmd()
 	if err := cmd.Execute(); err != nil {
@@ -64,7 +66,7 @@ func Execute() int {
 			return exitErr.Code
 		}
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
-		return 1
+		return 2
 	}
 	return 0
 }
@@ -129,6 +131,9 @@ func newNewCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			slug := args[0]
+			if err := specdef.ValidateSlug(slug); err != nil {
+				return err
+			}
 			cwd, err := os.Getwd()
 			if err != nil {
 				return err
@@ -238,7 +243,7 @@ func newLintCmd() *cobra.Command {
 				return err
 			}
 
-			if err := reporter.Format(cmd.OutOrStdout(), format, diags); err != nil {
+			if err := reporter.FormatWithVersion(cmd.OutOrStdout(), format, Version, diags); err != nil {
 				return err
 			}
 
@@ -269,6 +274,9 @@ func newApproveMockCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			slug := args[0]
+			if err := specdef.ValidateSlug(slug); err != nil {
+				return err
+			}
 			cwd, err := os.Getwd()
 			if err != nil {
 				return err
@@ -304,6 +312,9 @@ func newBundleCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			slug := args[0]
+			if err := specdef.ValidateSlug(slug); err != nil {
+				return err
+			}
 			cwd, err := os.Getwd()
 			if err != nil {
 				return err
@@ -340,7 +351,10 @@ func newBundleCmd() *cobra.Command {
 }
 
 func newSyncRulesCmd() *cobra.Command {
-	var target string
+	var (
+		target     string
+		withSkills bool
+	)
 	cmd := &cobra.Command{
 		Use:   "sync-rules",
 		Short: "Generate or update AI agent rule files (GEMINI.md, AGENTS.md, CLAUDE.md, .cursor/rules/specgate.mdc)",
@@ -349,7 +363,49 @@ func newSyncRulesCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			updated, err := template.SyncRules(cwd, target)
+			_, rootDir, cfgErr := config.FindAndLoad(cwd)
+			if cfgErr != nil && !errors.Is(cfgErr, os.ErrNotExist) {
+				return cfgErr
+			}
+			updated, err := template.SyncRules(rootDir, target)
+			if err != nil {
+				return err
+			}
+			for _, p := range updated {
+				fmt.Fprintf(cmd.OutOrStdout(), "synced: %s\n", p)
+			}
+			if withSkills {
+				syncedSkills, err := template.SyncSkills(rootDir, target)
+				if err != nil {
+					return err
+				}
+				for _, p := range syncedSkills {
+					fmt.Fprintf(cmd.OutOrStdout(), "synced: %s\n", p)
+				}
+			}
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&target, "target", "all", "Target agent rule file (gemini|agents|claude|cursor|all)")
+	cmd.Flags().BoolVar(&withSkills, "with-skills", false, "Also sync embedded specgate-workflow SKILL.md for the selected target(s)")
+	return cmd
+}
+
+func newSyncSkillsCmd() *cobra.Command {
+	var target string
+	cmd := &cobra.Command{
+		Use:   "sync-skills",
+		Short: "Generate or update embedded SpecGate workflow skill files (SKILL.md) for AI agents",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			cwd, err := os.Getwd()
+			if err != nil {
+				return err
+			}
+			_, rootDir, cfgErr := config.FindAndLoad(cwd)
+			if cfgErr != nil && !errors.Is(cfgErr, os.ErrNotExist) {
+				return cfgErr
+			}
+			updated, err := template.SyncSkills(rootDir, target)
 			if err != nil {
 				return err
 			}
@@ -359,6 +415,6 @@ func newSyncRulesCmd() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&target, "target", "all", "Target agent rule file (gemini|agents|claude|cursor|all)")
+	cmd.Flags().StringVar(&target, "target", "all", "Target agent skill directory (gemini|agents|claude|cursor|all)")
 	return cmd
 }

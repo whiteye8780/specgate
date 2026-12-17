@@ -17,10 +17,10 @@ import (
 
 // Frontmatter holds parsed YAML frontmatter data and line metadata.
 type Frontmatter struct {
-	Present bool
-	Raw     string
-	Values  map[string]string
-	Lines   map[string]int // 1-based line number of each key
+	Present  bool
+	Raw      string
+	Values   map[string]string
+	Lines    map[string]int // 1-based line number of each key
 	ParseErr error
 }
 
@@ -96,10 +96,10 @@ func ParseMarkdownFile(path string) (*MarkdownDoc, error) {
 
 // ParseMarkdown parses Markdown bytes (with optional YAML frontmatter) into a MarkdownDoc.
 func ParseMarkdown(path string, src []byte) *MarkdownDoc {
-	// Normalize CRLF to LF for consistent line offsets.
-	norm := bytes.ReplaceAll(src, []byte("\r\n"), []byte("\n"))
-	// Strip UTF-8 BOM if present.
-	norm = bytes.TrimPrefix(norm, []byte{0xEF, 0xBB, 0xBF})
+	// Strip UTF-8 BOM if present, then normalize CRLF/CR to LF for consistent line offsets.
+	norm := bytes.TrimPrefix(src, []byte{0xEF, 0xBB, 0xBF})
+	norm = bytes.ReplaceAll(norm, []byte("\r\n"), []byte("\n"))
+	norm = bytes.ReplaceAll(norm, []byte("\r"), []byte("\n"))
 
 	fm, body, bodyStartLine := extractFrontmatter(norm)
 

@@ -1,0 +1,30 @@
+name: Rule Proposal
+description: Propose a new deterministic lint rule (SG0xx)
+title: "[Rule]: "
+labels: ["rule", "enhancement"]
+body:
+  - type: textarea
+    id: rationale
+    attributes:
+      label: Rationale
+      description: What spec defect or AI hallucination failure mode does this rule prevent?
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Target Stage
+      options:
+        - spec
+        - mock
+        - dev
+        - all
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: NG and OK Examples
+      description: Provide concrete Markdown/YAML snippets that should fail (NG) and pass (OK).
+    validations:
+      required: true

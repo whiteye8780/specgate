@@ -1,0 +1,40 @@
+class Specgate < Formula
+  desc "Deterministic specification quality-gate CLI"
+  homepage "https://github.com/whiteye8780/specgate"
+  version "__VERSION__"
+  license "MIT"
+
+  on_macos do
+    on_arm do
+      url "https://github.com/whiteye8780/specgate/releases/download/v__VERSION__/specgate_v__VERSION___darwin_arm64.tar.gz"
+      sha256 "__SHA256_DARWIN_ARM64__"
+    end
+
+    on_intel do
+      url "https://github.com/whiteye8780/specgate/releases/download/v__VERSION__/specgate_v__VERSION___darwin_amd64.tar.gz"
+      sha256 "__SHA256_DARWIN_AMD64__"
+    end
+  end
+
+  on_linux do
+    on_arm do
+      if Hardware::CPU.is_64_bit?
+        url "https://github.com/whiteye8780/specgate/releases/download/v__VERSION__/specgate_v__VERSION___linux_arm64.tar.gz"
+        sha256 "__SHA256_LINUX_ARM64__"
+      end
+    end
+
+    on_intel do
+      url "https://github.com/whiteye8780/specgate/releases/download/v__VERSION__/specgate_v__VERSION___linux_amd64.tar.gz"
+      sha256 "__SHA256_LINUX_AMD64__"
+    end
+  end
+
+  def install
+    bin.install "specgate"
+  end
+
+  test do
+    assert_match "specgate", shell_output("#{bin}/specgate --help")
+  end
+end

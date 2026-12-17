@@ -1,7 +1,10 @@
 package config
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -40,7 +43,9 @@ func Load(path string) (*Config, error) {
 		return nil, err
 	}
 	cfg := Default()
-	if err := yaml.Unmarshal(data, cfg); err != nil {
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	if err := dec.Decode(cfg); err != nil && !errors.Is(err, io.EOF) {
 		return nil, fmt.Errorf("invalid %s: %w", path, err)
 	}
 	if cfg.SpecsDir == "" {
@@ -92,6 +97,9 @@ func FindAndLoad(startDir string) (*Config, string, error) {
 
 // Validate checks that config fields contain allowed values.
 func (c *Config) Validate() error {
+	if c.Version != specdef.ConfigVersion {
+		return fmt.Errorf("unsupported config version %d (expected: %d)", c.Version, specdef.ConfigVersion)
+	}
 	if !specdef.ContainsString(specdef.AllowedProfiles, c.Profile) {
 		return fmt.Errorf("invalid profile %q (allowed: %v)", c.Profile, specdef.AllowedProfiles)
 	}
