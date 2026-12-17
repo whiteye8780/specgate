@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-17
+
+### Added
+- Structured logging subsystem (`internal/logging`) using Go standard library `log/slog` with strict `stderr`-only output to keep `stdout` (`text`/`json`/`sarif`/`bundle`) clean.
+- Global CLI flags `--log-level` (`error|warn|info|debug`), `--log-format` (`text|json`), `--verbose` (`-v`), `--quiet` (`-q`), and environment variables `SPECGATE_LOG_LEVEL` / `SPECGATE_LOG_FORMAT`.
+- `rules.LintWithLogger` for debug-level scope and evaluation logging while preserving `rules.Lint` compatibility.
+- Panic recovery (`recover()`) in `cli.Execute()` returning exit code `2` safely (printing stack traces only in `--verbose` / `debug` mode), plus sentinel error classification (`ErrKindConfig`, `ErrKindValidation`, `ErrKindIO`).
+
 ## [0.2.0] - 2026-12-17
 
 ### Added

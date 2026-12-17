@@ -3,12 +3,14 @@ package rules
 import (
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
 	"github.com/whiteye8780/specgate/internal/config"
+	"github.com/whiteye8780/specgate/internal/logging"
 	"github.com/whiteye8780/specgate/internal/parser"
 	"github.com/whiteye8780/specgate/internal/specdef"
 )
@@ -71,6 +73,14 @@ type LintScope struct {
 
 // Lint runs all applicable SpecGate rules against targetPath for the given stage.
 func Lint(cfg *config.Config, baseDir, targetPath, stage string) ([]Diagnostic, error) {
+	return LintWithLogger(cfg, baseDir, targetPath, stage, nil)
+}
+
+// LintWithLogger runs all applicable SpecGate rules against targetPath and logs progress to logger.
+func LintWithLogger(cfg *config.Config, baseDir, targetPath, stage string, logger *slog.Logger) ([]Diagnostic, error) {
+	if logger == nil {
+		logger = logging.Discard()
+	}
 	if !specdef.ContainsString(specdef.AllowedStages, stage) {
 		return nil, fmt.Errorf("invalid stage %q (allowed: %v)", stage, specdef.AllowedStages)
 	}
@@ -82,6 +92,13 @@ func Lint(cfg *config.Config, baseDir, targetPath, stage string) ([]Diagnostic, 
 	if err != nil {
 		return nil, err
 	}
+	logger.Debug("loaded lint scope",
+		"stage", stage,
+		"target", targetPath,
+		"features", len(scope.Features),
+		"markdown_files", len(scope.AllMarkdown),
+		"check_arch", scope.CheckArch,
+	)
 
 	var diags []Diagnostic
 	emit := func(ruleID, file string, line int, msg, hint string) {
@@ -170,6 +187,7 @@ func Lint(cfg *config.Config, baseDir, targetPath, stage string) ([]Diagnostic, 
 		return diags[i].RuleID < diags[j].RuleID
 	})
 
+	logger.Debug("lint completed", "stage", stage, "diagnostics", len(diags))
 	return diags, nil
 }
 

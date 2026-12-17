@@ -317,3 +317,80 @@ func TestSyncSkillsAndSyncRulesWithSkills(t *testing.T) {
 		}
 	}
 }
+
+func TestLoggingFlagsAndStdoutIsolation(t *testing.T) {
+	dir := t.TempDir()
+	if _, _, err := runCLI(t, dir, "init"); err != nil {
+		t.Fatal(err)
+	}
+
+	// --verbose + --format json: stdout must remain valid JSON while logs go to stderr.
+	stdout, stderr, err := runCLI(t, dir, "lint", "--format", "json", "--verbose")
+	if err != nil {
+		t.Fatalf("lint failed: %v\nstderr:\n%s", err, stderr)
+	}
+	var lintPayload map[string]any
+	if err := json.Unmarshal([]byte(stdout), &lintPayload); err != nil {
+		t.Fatalf("stdout polluted by logs: %v\nstdout:\n%s", err, stdout)
+	}
+	if !strings.Contains(stderr, "loaded lint scope") {
+		t.Fatalf("expected debug log on stderr, got:\n%s", stderr)
+	}
+
+	// --log-format=json + SPECGATE_LOG_LEVEL=debug: stderr lines must be valid JSON.
+	t.Setenv("SPECGATE_LOG_LEVEL", "debug")
+	stdout, stderr, err = runCLI(t, dir, "lint", "--format", "json", "--log-format", "json")
+	if err != nil {
+		t.Fatalf("lint with env log level failed: %v", err)
+	}
+	if err := json.Unmarshal([]byte(stdout), &lintPayload); err != nil {
+		t.Fatalf("stdout polluted by json logs: %v\nstdout:\n%s", err, stdout)
+	}
+	lines := strings.Split(strings.TrimSpace(stderr), "\n")
+	if len(lines) == 0 || lines[0] == "" {
+		t.Fatalf("expected json log lines on stderr")
+	}
+	for _, line := range lines {
+		var entry map[string]any
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+			t.Fatalf("invalid json log line %q: %v", line, err)
+		}
+	}
+}
+
+func TestLoggingValidationAndQuietMode(t *testing.T) {
+	dir := t.TempDir()
+	if _, _, err := runCLI(t, dir, "init"); err != nil {
+		t.Fatal(err)
+	}
+
+	// --verbose and --quiet together must fail with ErrKindValidation.
+	_, _, err := runCLI(t, dir, "lint", "--verbose", "--quiet")
+	if !errors.Is(err, cli.ErrKindValidation) {
+		t.Fatalf("expected ErrKindValidation for --verbose --quiet, got: %v", err)
+	}
+
+	// Invalid --log-level must fail with ErrKindValidation.
+	_, _, err = runCLI(t, dir, "lint", "--log-level", "trace")
+	if !errors.Is(err, cli.ErrKindValidation) {
+		t.Fatalf("expected ErrKindValidation for invalid --log-level, got: %v", err)
+	}
+
+	// --quiet suppresses auxiliary stdout/stderr output on commands like new.
+	stdout, stderr, err := runCLI(t, dir, "new", "quiet-feature", "--quiet")
+	if err != nil {
+		t.Fatalf("new --quiet failed: %v", err)
+	}
+	if stdout != "" || stderr != "" {
+		t.Fatalf("expected empty stdout/stderr in quiet mode, got stdout=%q stderr=%q", stdout, stderr)
+	}
+
+	// Broken specgate.yaml classifies as ErrKindConfig.
+	if err := os.WriteFile(filepath.Join(dir, "specgate.yaml"), []byte("version: 999\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = runCLI(t, dir, "lint")
+	if !errors.Is(err, cli.ErrKindConfig) {
+		t.Fatalf("expected ErrKindConfig for invalid config, got: %v", err)
+	}
+}
