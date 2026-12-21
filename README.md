@@ -13,6 +13,8 @@ Built in Go as a single static binary with zero runtime dependencies. No proprie
 
 ## Why SpecGate?
 
+> **Side benefit for AI coding:** Because structural constraints and state coverage are enforced deterministically by the CLI rather than relying on massive system prompts, you don't need frontier/heavyweight models to get reliable results—even lightweight models perform well within these guardrails.
+
 When AI agents or engineers implement directly from loose prose specs, three failure modes repeat:
 
 1. **Missing UI States**: Only the happy path is built; `Empty`, `Loading`, `Error`, and `Boundary` states are guessed or omitted.
@@ -91,6 +93,29 @@ make install   # installs to ~/.local/bin/specgate
 ```bash
 docker build -t specgate .
 docker run --rm -v "$PWD:/workspace:ro" specgate lint --stage dev
+```
+
+## Quick Start
+
+```bash
+# 1. Initialize project (generates specgate.yaml and specs/00_architecture/)
+specgate init --profile standard --ui shadcn
+
+# 2. Scaffold a new feature slice
+specgate new task-board
+
+# 3. Validate specs, UI 5-state matrix, and schema.yaml
+specgate lint --stage mock
+
+# 4. Record mock approval (saves SHA-256 of ui.md to mock-approved.yaml)
+specgate approve-mock task-board --note "Approved by PM & tech lead"
+
+# 5. Pre-dev gate (must pass with 0 errors before coding)
+specgate lint --stage dev
+
+# 6. Bundle minimal context & sync agent rules/skills
+specgate bundle task-board --out /tmp/task-board-context.md --tokens
+specgate sync-rules --target all --with-skills
 ```
 
 ---
